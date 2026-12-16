@@ -370,6 +370,10 @@ select { flex: 1; min-width: 160px; background: var(--panel); border: 1px solid 
   }
 
   function ask(text) {
+    if (lastTable && !busy && cfg.url && cfg.secret && /dashboard|chart|graph|analy[sz]|insight|visuali[sz]/i.test(text)) {
+      followUpTable(text);
+      return;
+    }
     if (!cfg.url || !cfg.secret) {
       $("settings").open = true;
       addLog("Sai", "Please add my web app link and passphrase in Settings.");
@@ -746,11 +750,18 @@ select { flex: 1; min-width: 160px; background: var(--panel); border: 1px solid 
     var h = 0;
     while (h < aoa.length && rowEmpty(aoa[h])) { h++; }
     if (h >= aoa.length) { throw new Error("That sheet looks empty."); }
-    // header: first row in the next few that has at least 2 filled cells
-    var hh = h;
-    for (var t = h; t < Math.min(aoa.length, h + 10); t++) {
-      var cnt = 0; for (var c = 0; c < aoa[t].length; c++) { if (String(aoa[t][c] == null ? "" : aoa[t][c]).trim() !== "") { cnt++; } }
-      if (cnt >= 2) { hh = t; break; }
+    // header: among the first 12 rows, the one with the most text cells (titles above it have few)
+    var hh = h, bestTxt = -1;
+    for (var t = h; t < Math.min(aoa.length, h + 12); t++) {
+      var cnt = 0, txtc = 0;
+      for (var c = 0; c < aoa[t].length; c++) {
+        var hv = aoa[t][c];
+        if (hv != null && String(hv).trim() !== "") {
+          cnt++;
+          if (typeof hv === "string" && isNaN(Number(hv.replace(/,/g, "")))) { txtc++; }
+        }
+      }
+      if (cnt >= 2 && txtc > bestTxt) { bestTxt = txtc; hh = t; }
     }
     var header = aoa[hh];
     var body = [];
@@ -1070,10 +1081,34 @@ select { flex: 1; min-width: 160px; background: var(--panel); border: 1px solid 
     }).then(function (d) { return presentReply(d.reply || "I got an empty reply."); });
   }
 
+  var lastTable = null;
+
   function sendTable(name, aoa, sheetName, otherSheets, question) {
     var tbl = buildTable(aoa);
-    var prof = profileOf(tbl, name, sheetName, otherSheets);
     addLog("Sai", "Read " + tbl.n + " rows and " + tbl.cols.length + " columns on your computer. Only totals, counts and column names are being sent, not the rows.");
+    return analyzeTable(name, tbl, sheetName, otherSheets, question);
+  }
+
+  // Said or typed after a file was loaded, for example "provide a dashboard": reuse the file already read on this computer.
+  function followUpTable(text) {
+    var lt = lastTable;
+    busy = true;
+    addLog("You", text);
+    setStatus("Sai is analyzing...", "thinking");
+    analyzeTable(lt.name, lt.tbl, lt.sheet, lt.others, text.slice(0, 400)).then(function (spoken) {
+      busy = false;
+      speakOrSkip(spoken);
+    }).catch(function (e) {
+      busy = false;
+      var msg = (e && e.message) ? e.message : String(e);
+      addLog("Sai", "I could not build that dashboard. " + msg);
+      speakOrSkip("I could not build that dashboard.");
+    });
+  }
+
+  function analyzeTable(name, tbl, sheetName, otherSheets, question) {
+    lastTable = { name: name, tbl: tbl, sheet: sheetName, others: otherSheets };
+    var prof = profileOf(tbl, name, sheetName, otherSheets);
     setStatus("Sending the summary...", "thinking");
     return uploadString(prof, function (a, b) { setStatus("Sending " + a + " of " + b + "...", "thinking"); }).then(function (up) {
       setStatus("Sai is analyzing...", "thinking");
@@ -1103,8 +1138,22 @@ select { flex: 1; min-width: 160px; background: var(--panel); border: 1px solid 
           if (aoa.length > bestRows) { bestRows = aoa.length; best = { name: sn, aoa: aoa }; }
         });
         if (!best || bestRows < 2) { throw new Error("I could not find a table in that workbook."); }
+        // If the question names a sheet (for example Nov'26), use that sheet instead of the biggest one.
+        var nz = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ""); };
+        var qn = nz(question || ""), pickLen = 0;
+        if (qn) {
+          wb.SheetNames.forEach(function (sn) {
+            var k = nz(sn);
+            if (k.length >= 3 && qn.indexOf(k) !== -1 && k.length > pickLen) {
+              var a2 = window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null, blankrows: false });
+              if (a2.length >= 2) { best = { name: sn, aoa: a2 }; pickLen = k.length; }
+            }
+          });
+        }
         var others = info.filter(function (x) { return x.indexOf(best.name + " (") !== 0; });
-        if (others.length) { addLog("Sai", "Using the sheet \"" + best.name + "\", the biggest one. Other sheets: " + others.join(", ") + "."); }
+        if (others.length) {
+          addLog("Sai", "Using the sheet \"" + best.name + "\"" + (pickLen ? ", as you asked" : ", the biggest one") + ". Other sheets: " + others.join(", ") + ". To use a different sheet, type its name in the box above (for example Nov'26) and load the file again.");
+        }
         return sendTable(name, best.aoa, best.name, others, question);
       });
     }
@@ -1153,6 +1202,10 @@ select { flex: 1; min-width: 160px; background: var(--panel); border: 1px solid 
       return;
     }
     var question = $("fq").value.trim().slice(0, 400);
+    if (/https?:\/\/|script\.google\.com/i.test(question)) {
+      addLog("Sai", "The box above the file looks like a web address, so I ignored it. Type a question there instead, or leave it empty.");
+      question = "";
+    }
     busy = true;
     addLog("You", "File: " + name + (question ? "  (" + question + ")" : ""));
     setStatus("Opening " + name + "...", "thinking");

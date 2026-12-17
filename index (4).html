@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sai</title>
+<style>
+:root {
+  --bg: #05080f;
+  --panel: #0b1220;
+  --line: #16314a;
+  --cyan: #4fd8ff;
+  --cyan-dim: #1d6f8a;
+  --ink: #d8eefa;
+  --muted: #7f9bb0;
+  --warn: #ffb454;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: radial-gradient(ellipse at 50% 0%, #0b1a2c 0%, var(--bg) 60%); color: var(--ink); font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.5; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 40px; display: flex; flex-direction: column; gap: 16px; align-items: center; }
+h1 { margin: 0; font-size: 22px; letter-spacing: .5em; font-weight: 600; color: var(--cyan); padding-left: .5em; }
+#status { color: var(--muted); font-size: 14px; min-height: 21px; text-align: center; }
+
+.reactor { width: 300px; height: 300px; position: relative; margin: 4px auto; }
+.reactor canvas { width: 100%; height: 100%; display: block; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: center; }
+.options { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: center; }
+button { font: 600 15px "Segoe UI", system-ui, sans-serif; border-radius: 10px; padding: 10px 20px; border: 1px solid var(--cyan); background: transparent; color: var(--cyan); cursor: pointer; }
+button.main { background: var(--cyan); color: #04202b; }
+button.small { padding: 6px 12px; font-size: 13px; }
+button:focus-visible, input:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+label { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+.heard { color: var(--muted); font-size: 14px; min-height: 21px; text-align: center; font-style: italic; }
+.log { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; max-height: 460px; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.msg { font-size: 15px; display: flex; gap: 12px; }
+.msg b { flex: 0 0 44px; color: var(--cyan); font-weight: 600; }
+.msg.you b { color: var(--muted); }
+.msg span { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.typebox { width: 100%; display: flex; gap: 8px; }
+input[type="text"], input[type="password"] { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 10px 12px; font: 15px "Segoe UI", system-ui, sans-serif; }
+details { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.set { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.set label { flex-direction: column; align-items: stretch; gap: 4px; cursor: default; }
+.hint { color: var(--muted); font-size: 13px; text-align: center; }
+.warn { color: var(--warn); }
+
+.files { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.files h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--cyan); }
+.drop { border: 1px dashed var(--cyan-dim); border-radius: 12px; padding: 14px; text-align: center; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; }
+.drop.over { border-color: var(--cyan); background: rgba(79,216,255,0.07); color: var(--ink); }
+.driverow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+select { flex: 1; min-width: 160px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 8px 10px; font: 14px "Segoe UI", system-ui, sans-serif; }
+.note { color: var(--muted); font-size: 13px; }
+
+.studioimg, .studiovid { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #000; display: block; }
+.studiovid[hidden], .studioimg[hidden] { display: none; }
+.dashwrap { width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 16px 48px; }
+.dash { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.dash[hidden] { display: none; }
+.dashhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dashhead h2 { margin: 0; font-size: 22px; color: var(--cyan); font-weight: 600; }
+.dashhead div { display: flex; gap: 8px; }
+#dsummary { color: var(--ink); margin: 10px 0 16px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: rgba(79,216,255,0.05); }
+.kv { font-size: 26px; font-weight: 600; color: var(--cyan); line-height: 1.2; overflow-wrap: anywhere; }
+.kl { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.chartcard { border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+.chartcard h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.chartbox { position: relative; height: 260px; }
+.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.lists h3 { margin: 0 0 6px; font-size: 15px; color: var(--cyan); }
+.lists ul { margin: 0; padding-left: 20px; color: var(--ink); font-size: 14px; }
+.lists li { margin-bottom: 6px; }
+@media print {
+  body > .wrap { display: none; }
+  html, body { background: #05080f; }
+  .dashhead div { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SAI</h1>
+  <div id="status">Press Start Sai</div>
+  <div class="reactor idle" id="reactor"><canvas id="orb" width="300" height="300" aria-hidden="true"></canvas></div>
+
+  <div class="controls">
+    <button class="main" id="start" type="button">Start Sai</button>
+    <button class="small" id="newchat" type="button">New chat</button>
+  </div>
+  <div class="options">
+    <label><input type="checkbox" id="wake" checked> Wait for the word "Sai"</label>
+    <label><input type="checkbox" id="detail"> Detailed answers</label>
+    <label><input type="checkbox" id="mute"> Mute voice</label>
+  </div>
+  <div class="heard" id="heard"></div>
+  <div class="log" id="log" aria-live="polite"></div>
+
+  <div class="typebox">
+    <input type="text" id="typed" placeholder="Or type to Sai and press Enter" aria-label="Type a message to Sai">
+    <button type="button" id="send">Send</button>
+  </div>
+
+  <div class="files" id="files">
+    <h2>Files and dashboards</h2>
+    <div class="drop" id="drop">
+      <span>Drop a file here (Excel, CSV, PDF, Word, text or image)</span>
+      <button type="button" class="small" id="pick">Choose file</button>
+      <input type="file" id="fileinput" hidden accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt,.md,.json,.pdf,.docx,.png,.jpg,.jpeg,.webp,.gif">
+    </div>
+    <input type="text" id="fq" placeholder="What should I look for? (optional, for example: which department costs most?)" aria-label="What should Sai look for in the file">
+    <div class="driverow">
+      <select id="drive" aria-label="Files in your Sai Files folder on Google Drive"><option value="">Google Drive: press Refresh</option></select>
+      <button type="button" class="small" id="driverefresh">Refresh</button>
+      <button type="button" class="small" id="driveload">Load from Drive</button>
+    </div>
+    <div class="note" id="drivenote">Drive folder name: Sai Files (created in your Google Drive the first time you press Refresh).</div>
+    <div class="note">Spreadsheets are read on your computer and only totals, counts and column names are sent. Documents, PDFs and images have to be sent to Claude to be read.</div>
+  </div>
+
+  <div class="files" id="studio" hidden>
+    <h2>Pictures and videos</h2>
+    <div class="note" id="sprog"></div>
+    <img id="simg" class="studioimg" alt="Picture made by Sai" hidden>
+    <canvas id="vcan" class="studiovid" width="1280" height="720" hidden></canvas>
+    <video id="vplayer" class="studiovid" controls playsinline hidden></video>
+    <div class="driverow">
+      <button type="button" class="small" id="sdl" hidden>Download</button>
+      <button type="button" class="small" id="sreplay" hidden>Replay with voice</button>
+    </div>
+    <div class="note">Say or type: "create an image of ..." or "make a video about ...". Pictures come from the free pollinations.ai service, so do not put names or confidential details in the description. The video is a slideshow built on your computer from those pictures: it takes a few minutes, and the tab must stay open and in front while it is made.</div>
+  </div>
+
+  <details id="settings" open>
+    <summary>Settings</summary>
+    <div class="set">
+      <label>Web app link from Apps Script (ends with /exec)<input type="text" id="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+      <label>Your passphrase (SAI_SECRET)<input type="password" id="secret" autocomplete="off"></label>
+      <button type="button" id="save">Save settings</button>
+    </div>
+  </details>
+  <div class="hint" id="hint">Try: "Sai, give me my morning briefing." Tick Detailed answers for longer replies on screen. Drop a spreadsheet, PDF, Word file or image into the Files box to have it analyzed. Use Chrome or Edge.</div>
+</div>
+
+<div class="dashwrap">
+  <section class="dash" id="dash" hidden aria-label="Dashboard">
+    <div class="dashhead"><h2 id="dtitle"></h2><div><button type="button" class="small" id="dprint">Print / save as PDF</button><button type="button" class="small" id="dclose">Close</button></div></div>
+    <p id="dsummary"></p>
+    <div class="kpis" id="dkpis"></div>
+    <div class="charts" id="dcharts"></div>
+    <div class="lists">
+      <div><h3>Insights</h3><ul id="dinsights"></ul></div>
+      <div><h3>Checks</h3><ul id="dchecks"></ul></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// Iron Man style HUD animation. It reads the state from the class on #reactor (idle, listening, thinking, speaking).
+(function () {
+  var box = document.getElementById("reactor");
+  var cv = document.getElementById("orb");
+  if (!cv || !cv.getContext) { return; }
+  var ctx = cv.getContext("2d");
+  var S = 300, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = S * dpr; cv.height = S * dpr; ctx.scale(dpr, dpr);
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var TAU = Math.PI * 2, cx = S / 2, cy = S / 2;
+  var CY = "79,216,255", WARM = "255,180,84";
+
+  var cur = { speed: 1, glow: 0.3, bars: 0.05, core: 1 };
+  var goal = {
+    idle:      { speed: 0.6, glow: 0.25, bars: 0.04, core: 0.9 },
+    listening: { speed: 1.2, glow: 0.5,  bars: 0.18, core: 1.05 },
+    thinking:  { speed: 4.5, glow: 0.8,  bars: 0.12, core: 1.0 },
+    speaking:  { speed: 1.8, glow: 0.95, bars: 0.75, core: 1.15 }
+  };
+  var ang = [0, 0, 0, 0], t = 0;
+  var barPh = [], i;
+  for (i = 0; i < 72; i++) { barPh.push(Math.random() * TAU); }
+
+  function mode() {
+    var c = box.className;
+    if (c.indexOf("speaking") >= 0) { return "speaking"; }
+    if (c.indexOf("thinking") >= 0) { return "thinking"; }
+    if (c.indexOf("listening") >= 0) { return "listening"; }
+    return "idle";
+  }
+  function arc(r, a0, a1, w, col, al) {
+    ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1);
+    ctx.lineWidth = w; ctx.strokeStyle = "rgba(" + col + "," + al + ")"; ctx.stroke();
+  }
+  function ticks(r, n, len, w, al, rot, every, longer) {
+    ctx.lineWidth = w;
+    for (var k = 0; k < n; k++) {
+      var a = rot + k * TAU / n, L = (k % every === 0) ? longer : len;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      ctx.lineTo(cx + Math.cos(a) * (r - L), cy + Math.sin(a) * (r - L));
+      ctx.strokeStyle = "rgba(" + CY + "," + al + ")"; ctx.stroke();
+    }
+  }
+
+  function frame() {
+    t += 0.016;
+    var m = mode(), g = goal[m], k;
+    for (k in cur) { cur[k] += (g[k] - cur[k]) * 0.05; }
+    var sp = reduce ? 0 : cur.speed;
+    ang[0] += 0.004 * sp; ang[1] -= 0.007 * sp; ang[2] += 0.012 * sp; ang[3] -= 0.02 * sp;
+
+    ctx.clearRect(0, 0, S, S);
+    ctx.lineCap = "butt";
+
+    // soft halo
+    var halo = ctx.createRadialGradient(cx, cy, 10, cx, cy, 140);
+    halo.addColorStop(0, "rgba(" + CY + "," + (cur.glow * 0.28).toFixed(3) + ")");
+    halo.addColorStop(1, "rgba(" + CY + ",0)");
+    ctx.fillStyle = halo; ctx.fillRect(0, 0, S, S);
+
+    // outer thin ring with tick marks
+    arc(142, 0, TAU, 1, CY, 0.35);
+    ticks(142, 120, 5, 1, 0.45, ang[0], 10, 11);
+
+    // second ring: segmented arcs rotating one way
+    var j;
+    for (j = 0; j < 6; j++) {
+      var s0 = ang[1] + j * TAU / 6;
+      arc(124, s0, s0 + 0.62, 4, CY, 0.5 + cur.glow * 0.4);
+    }
+    arc(124, 0, TAU, 1, CY, 0.18);
+
+    // third ring: dashed, spinning the other way, with warm accent arcs
+    ctx.setLineDash([3, 7]);
+    arc(106, ang[2], ang[2] + TAU, 2, CY, 0.7);
+    ctx.setLineDash([]);
+    arc(106, ang[3], ang[3] + 0.9, 3, WARM, 0.45 + cur.glow * 0.3);
+    arc(106, ang[3] + Math.PI, ang[3] + Math.PI + 0.9, 3, WARM, 0.45 + cur.glow * 0.3);
+
+    // radial sound bars between inner rings
+    var wob = m === "speaking" ? 1 : 0.5;
+    for (j = 0; j < 72; j++) {
+      var a = j * TAU / 72 + ang[0] * 0.5;
+      var h = 3 + (Math.sin(t * (m === "speaking" ? 9 : 2.5) + barPh[j]) * 0.5 + 0.5) * 22 * cur.bars * wob * 3;
+      var r0 = 70;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * (r0 + h), cy + Math.sin(a) * (r0 + h));
+      ctx.lineWidth = 2; ctx.strokeStyle = "rgba(" + CY + "," + (0.35 + cur.glow * 0.5).toFixed(3) + ")"; ctx.stroke();
+    }
+
+    // inner solid ring and triangle marker
+    arc(62, 0, TAU, 2, CY, 0.6);
+    arc(54, ang[3] * 1.5, ang[3] * 1.5 + 2.2, 3, CY, 0.8);
+    arc(54, ang[3] * 1.5 + Math.PI, ang[3] * 1.5 + Math.PI + 2.2, 3, CY, 0.8);
+
+    // glowing core
+    var pulse = cur.core * (1 + Math.sin(t * (m === "speaking" ? 10 : 2)) * (m === "speaking" ? 0.08 : 0.04));
+    var cr = 38 * pulse;
+    var core = ctx.createRadialGradient(cx, cy, 2, cx, cy, cr);
+    core.addColorStop(0, "rgba(235,251,255,1)");
+    core.addColorStop(0.45, "rgba(" + CY + ",0.95)");
+    core.addColorStop(1, "rgba(10,79,102,0.25)");
+    ctx.shadowColor = "rgba(" + CY + ",0.9)"; ctx.shadowBlur = 20 + cur.glow * 30;
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, TAU); ctx.fillStyle = core; ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // thin cross hairs
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(" + CY + ",0.25)";
+    ctx.beginPath(); ctx.moveTo(cx - 150, cy); ctx.lineTo(cx - 46, cy); ctx.moveTo(cx + 46, cy); ctx.lineTo(cx + 150, cy);
+    ctx.moveTo(cx, cy - 150); ctx.lineTo(cx, cy - 46); ctx.moveTo(cx, cy + 46); ctx.lineTo(cx, cy + 150); ctx.stroke();
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var cfg = { url: "", secret: "" };
+  var sid = null;
+  try {
+    cfg.url = localStorage.getItem("sai_url") || "";
+    cfg.secret = localStorage.getItem("sai_secret") || "";
+    sid = localStorage.getItem("sai_sid");
+  } catch (e) {}
+
+  function newSid() {
+    var c = "abcdefghijklmnopqrstuvwxyz0123456789", s = "";
+    for (var i = 0; i < 20; i++) { s += c.charAt(Math.floor(Math.random() * c.length)); }
+    return s;
+  }
+  if (!sid) {
+    sid = newSid();
+    try { localStorage.setItem("sai_sid", sid); } catch (e) {}
+  }
+
+  $("url").value = cfg.url;
+  $("secret").value = cfg.secret;
+  if (cfg.url && cfg.secret) { $("settings").open = false; }
+
+  var rec = null, listening = false, speaking = false, busy = false, awaiting = false;
+
+  function setStatus(text, mode) {
+    $("status").textContent = text;
+    $("reactor").className = "reactor " + mode;
+  }
+  function addLog(who, text) {
+    var row = document.createElement("div");
+    row.className = "msg " + (who === "You" ? "you" : "sai");
+    var b = document.createElement("b"); b.textContent = who;
+    var s = document.createElement("span"); s.textContent = text;
+    row.appendChild(b); row.appendChild(s);
+    $("log").appendChild(row);
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+
+  $("save").addEventListener("click", function () {
+    cfg.url = $("url").value.trim();
+    cfg.secret = $("secret").value.trim();
+    try { localStorage.setItem("sai_url", cfg.url); localStorage.setItem("sai_secret", cfg.secret); } catch (e) {}
+    $("settings").open = false;
+    setStatus("Settings saved", "idle");
+  });
+
+  $("newchat").addEventListener("click", function () {
+    sid = newSid();
+    try { localStorage.setItem("sai_sid", sid); } catch (e) {}
+    $("log").textContent = "";
+    $("heard").textContent = "";
+    setStatus(listening ? "New chat. Listening..." : "New chat started", listening ? "listening" : "idle");
+  });
+
+  function pickVoice() {
+    var v = window.speechSynthesis.getVoices();
+    var tests = [/Google UK English Male/i, /Microsoft (Ryan|George|Thomas|Prabhat)/i, /Daniel/i, /en-GB/i, /en-IN/i, /^en/i];
+    for (var i = 0; i < tests.length; i++) {
+      for (var j = 0; j < v.length; j++) {
+        if (tests[i].test(v[j].name) || tests[i].test(v[j].lang)) { return v[j]; }
+      }
+    }
+    return null;
+  }
+
+  function startRec() {
+    if (!listening || speaking || busy || !rec) { return; }
+    try { rec.start(); } catch (e) {}
+    setStatus(awaiting ? "Yes? I'm listening..." : "Listening...", "listening");
+  }
+
+  function say(text) {
+    speaking = true;
+    if (rec) { try { rec.stop(); } catch (e) {} }
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    var voice = pickVoice();
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-GB"; }
+    u.rate = 1;
+    u.pitch = 0.9;
+    var done = function () {
+      speaking = false;
+      if (listening) { setTimeout(startRec, 300); } else { setStatus("Ready", "idle"); }
+    };
+    u.onend = done;
+    u.onerror = done;
+    setStatus("Speaking...", "speaking");
+    window.speechSynthesis.speak(u);
+  }
+
+  function speakOrSkip(text) {
+    if ($("mute").checked) {
+      speaking = false;
+      if (listening) { setTimeout(startRec, 200); } else { setStatus("Ready", "idle"); }
+      return;
+    }
+    say(text);
+  }
+
+  function ask(text) {
+    var mi = busy ? null : mediaIntent(text);
+    if (mi && mi.kind === "image") { makeImage(mi.prompt, text); return; }
+    if (mi && mi.kind === "video" && cfg.url && cfg.secret) { makeVideo(mi.topic, text); return; }
+    if (lastTable && !busy && cfg.url && cfg.secret && /dashboard|chart|graph|analy[sz]|insight|visuali[sz]/i.test(text)) {
+      followUpTable(text);
+      return;
+    }
+    if (!cfg.url || !cfg.secret) {
+      $("settings").open = true;
+      addLog("Sai", "Please add my web app link and passphrase in Settings.");
+      speakOrSkip("Please add my web app link and passphrase in settings.");
+      return;
+    }
+    addLog("You", text);
+    busy = true;
+    setStatus("Thinking...", "thinking");
+    var detailed = $("detail").checked;
+    var cbName = "saicb" + Date.now();
+    var script = document.createElement("script");
+    var finished = false;
+    var timer = null;
+
+    function finish(d) {
+      if (finished) { return; }
+      finished = true;
+      clearTimeout(timer);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      if (script.parentNode) { script.parentNode.removeChild(script); }
+      busy = false;
+      if (d && d.error) {
+        var msg = d.error === "Wrong secret" ? "That passphrase was rejected. Please check settings." : "Something went wrong on my side.";
+        addLog("Sai", msg + " (" + String(d.error).slice(0, 140) + ")");
+        speakOrSkip(msg);
+      } else if (d && d.reply) {
+        var reply = String(d.reply);
+        var spoken = reply, shown = reply;
+        if (detailed) {
+          var parts = reply.split(/\n\s*---+\s*\n/);
+          if (parts.length > 1) {
+            spoken = parts[0].trim();
+            shown = parts[0].trim() + "\n\n" + parts.slice(1).join("\n\n").trim();
+          }
+        }
+        addLog("Sai", shown);
+        speakOrSkip(spoken);
+      } else {
+        addLog("Sai", "I got an empty reply.");
+        speakOrSkip("I got an empty reply.");
+      }
+    }
+
+    window[cbName] = finish;
+    timer = setTimeout(function () { finish({ error: "Timed out waiting for the backend" }); }, 90000);
+    var payload = JSON.stringify({ text: text.slice(0, 1500), sid: sid, detail: detailed ? 1 : 0 });
+    var url = cfg.url + (cfg.url.indexOf("?") < 0 ? "?" : "&") + "callback=" + cbName +
+      "&secret=" + encodeURIComponent(cfg.secret) +
+      "&q=" + encodeURIComponent(payload);
+
+    function viaScript() {
+      script.referrerPolicy = "no-referrer";
+      script.onerror = function () { finish({ error: "Could not load the backend. Check the link, and that the latest version is deployed." }); };
+      script.src = url;
+      document.body.appendChild(script);
+    }
+
+    // First try fetch without cookies (avoids Google sign-in conflicts); fall back to the script tag.
+    var tried = false;
+    try {
+      fetch(url, { method: "GET", credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer" })
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          var a = t.indexOf("("), b = t.lastIndexOf(")");
+          if (a < 0 || b < a) { throw new Error("bad reply"); }
+          finish(JSON.parse(t.slice(a + 1, b)));
+        })
+        .catch(function () { if (!finished && !tried) { tried = true; viaScript(); } });
+    } catch (e) { viaScript(); }
+  }
+
+  // Finds the wake word in what was heard. "Sai" is often heard as sigh, shy, say, sir and so on,
+  // so the strong spellings match anywhere and the looser ones only at the very start.
+  function findWake(t) {
+    var s = String(t || "").trim(), m;
+    m = s.match(/\b(sai|saii|sigh|shai|sye|sy)\b[,.!?]?\s*(.*)$/i);
+    if (m) { return { cmd: m[2].trim() }; }
+    m = s.match(/^(?:hey|hi|ok|okay|hello)?[,\s]*(say|shy|cy|sci|psi|sie|si|sir|thai|sa|shi|ci|psy|sighed|sign)\b[,.!?]?\s*(.*)$/i);
+    if (m) { return { cmd: m[2].trim() }; }
+    return null;
+  }
+
+  function handleHeard(t, alts) {
+    if (!t || busy || speaking) { return; }
+    $("heard").textContent = t;
+    var cmd = t;
+    if ($("wake").checked && !awaiting) {
+      var hit = null, list = [t].concat(alts || []);
+      for (var i = 0; i < list.length && !hit; i++) {
+        var w = findWake(list[i]);
+        if (w) { hit = w; }
+      }
+      if (!hit) { $("heard").textContent = t + "   (no wake word, say \"Sai\" first)"; return; }
+      cmd = hit.cmd;
+      if (!cmd) { awaiting = true; speakOrSkip("Yes?"); return; }
+    }
+    awaiting = false;
+    ask(cmd);
+  }
+
+  function makeRec() {
+    rec = new SR();
+    rec.lang = "en-IN";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
+    rec.onresult = function (ev) {
+      var interim = "";
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var r = ev.results[i];
+        if (r.isFinal) {
+          var alts = [];
+          for (var a = 1; a < r.length; a++) { alts.push(r[a].transcript.trim()); }
+          handleHeard(r[0].transcript.trim(), alts);
+        } else { interim += r[0].transcript; }
+      }
+      if (interim) { $("heard").textContent = interim; }
+    };
+    rec.onerror = function (ev) {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+        listening = false;
+        $("start").textContent = "Start Sai";
+        setStatus("Microphone blocked. Allow it in the address bar, then press Start again.", "idle");
+      }
+    };
+    rec.onend = function () {
+      if (listening && !speaking && !busy) { setTimeout(startRec, 300); }
+    };
+  }
+
+  $("start").addEventListener("click", function () {
+    if (listening) {
+      listening = false; awaiting = false;
+      try { rec.stop(); } catch (e) {}
+      window.speechSynthesis.cancel();
+      $("start").textContent = "Start Sai";
+      setStatus("Ready", "idle");
+      return;
+    }
+    if (!SR) {
+      setStatus("This browser cannot listen. Please use Chrome or Edge.", "idle");
+      $("hint").className = "hint warn";
+      return;
+    }
+    if (!rec) { makeRec(); }
+    listening = true;
+    $("start").textContent = "Stop Sai";
+    var h = new Date().getHours();
+    var greet = h < 12 ? "Good morning" : (h < 17 ? "Good afternoon" : "Good evening");
+    speakOrSkip(greet + ". Sai online. How can I help?");
+  });
+
+  // ================= Files: read, analyze, dashboards =================
+  var CDN = "https://cdnjs.cloudflare.com/ajax/libs/";
+  var LIBS = {
+    xlsx:    { url: CDN + "xlsx/0.18.5/xlsx.full.min.js",            ok: function () { return window.XLSX; } },
+    chart:   { url: CDN + "Chart.js/4.4.1/chart.umd.min.js",         ok: function () { return window.Chart; } },
+    mammoth: { url: CDN + "mammoth/1.6.0/mammoth.browser.min.js",    ok: function () { return window.mammoth; } },
+    pdf:     { url: CDN + "pdf.js/3.11.174/pdf.min.js",              ok: function () { return window.pdfjsLib; } }
+  };
+  var PDF_WORKER = CDN + "pdf.js/3.11.174/pdf.worker.min.js";
+  var libWait = {};
+
+  function loadLib(key) {
+    var L = LIBS[key];
+    if (L.ok()) { return Promise.resolve(); }
+    if (libWait[key]) { return libWait[key]; }
+    libWait[key] = new Promise(function (res, rej) {
+      var s = document.createElement("script");
+      s.src = L.url; s.async = true;
+      s.onload = function () {
+        if (L.ok()) { res(); } else { delete libWait[key]; rej(new Error("The " + key + " reader did not start.")); }
+      };
+      s.onerror = function () {
+        delete libWait[key];
+        rej(new Error("Could not load the " + key + " reader. Your network may block cdnjs.cloudflare.com."));
+      };
+      document.head.appendChild(s);
+    });
+    return libWait[key];
+  }
+
+  // ---- talking to the backend (fetch without cookies, script tag as fallback) ----
+  var cbCounter = 0;
+  function callBackend(obj, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var cbName = "saicbf" + Date.now() + "_" + (cbCounter++);
+      var payload = JSON.stringify(Object.assign({ sid: sid }, obj));
+      var url = cfg.url + (cfg.url.indexOf("?") < 0 ? "?" : "&") + "callback=" + cbName +
+        "&secret=" + encodeURIComponent(cfg.secret) + "&q=" + encodeURIComponent(payload);
+      var script = null, done = false, timer = null, tried = false;
+
+      function finish(d, err) {
+        if (done) { return; }
+        done = true;
+        clearTimeout(timer);
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        if (script && script.parentNode) { script.parentNode.removeChild(script); }
+        if (err) { reject(err); }
+        else if (d && d.error) { reject(new Error(d.error === "Wrong secret" ? "That passphrase was rejected. Please check settings." : String(d.error))); }
+        else { resolve(d || {}); }
+      }
+      function viaScript() {
+        script = document.createElement("script");
+        script.referrerPolicy = "no-referrer";
+        script.onerror = function () { finish(null, new Error("Could not load the backend. Check the link, and that the latest version is deployed.")); };
+        script.src = url;
+        document.body.appendChild(script);
+      }
+      window[cbName] = function (d) { finish(d, null); };
+      timer = setTimeout(function () { finish(null, new Error("Timed out waiting for the backend")); }, timeoutMs || 120000);
+      try {
+        fetch(url, { method: "GET", credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer" })
+          .then(function (r) { return r.text(); })
+          .then(function (t) {
+            var a = t.indexOf("("), b = t.lastIndexOf(")");
+            if (a < 0 || b < a) { throw new Error("bad reply"); }
+            finish(JSON.parse(t.slice(a + 1, b)), null);
+          })
+          .catch(function () { if (!done && !tried) { tried = true; viaScript(); } });
+      } catch (e) { viaScript(); }
+    });
+  }
+
+  // Sends a long string to the backend in small pieces (5 at a time).
+  function uploadString(str, onProgress) {
+    var id = newSid(), size = 1400, parts = [], i;
+    for (i = 0; i < str.length; i += size) { parts.push(str.slice(i, i + size)); }
+    if (!parts.length) { return Promise.reject(new Error("There was nothing to send.")); }
+    if (parts.length > 400) { return Promise.reject(new Error("That is too large to send. Please use a smaller file.")); }
+    function sendPart(n, tries) {
+      return callBackend({ k: "chunk", id: id, n: n, d: parts[n] }, 40000).catch(function (e) {
+        if (tries < 2) { return sendPart(n, tries + 1); }
+        throw e;
+      });
+    }
+    return new Promise(function (resolve, reject) {
+      var next = 0, doneN = 0, failed = false;
+      function worker() {
+        if (failed || next >= parts.length) { return; }
+        var n = next++;
+        sendPart(n, 0).then(function () {
+          doneN++;
+          if (onProgress) { onProgress(doneN, parts.length); }
+          if (doneN === parts.length) { resolve({ id: id, of: parts.length }); } else { worker(); }
+        }, function (e) { failed = true; reject(e); });
+      }
+      for (var k = 0; k < Math.min(5, parts.length); k++) { worker(); }
+    });
+  }
+
+  // ---- reading values ----
+  var MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  function mkDate(y, mo, d) {
+    if (mo < 0 || mo > 11 || d < 1 || d > 31 || y < 1900 || y > 2200) { return null; }
+    var dt = new Date(y, mo, d);
+    return dt.getMonth() === mo ? dt : null;
+  }
+  function toDate(v) {
+    if (v instanceof Date) {
+      if (isNaN(v.getTime())) { return null; }
+      // spreadsheet dates can arrive a few minutes off midnight; snap them to the nearest day
+      var mid = new Date(v.getFullYear(), v.getMonth(), v.getDate());
+      var off = v.getTime() - mid.getTime();
+      if (off < 10 * 60000) { return mid; }
+      if (off > 86400000 - 10 * 60000) { return new Date(mid.getTime() + 86400000); }
+      return v;
+    }
+    if (typeof v !== "string") { return null; }
+    var t = v.trim(), m;
+    if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/))) { return mkDate(+m[1], +m[2] - 1, +m[3]); }
+    if ((m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/))) {
+      var y = +m[3]; if (y < 100) { y += 2000; }
+      return mkDate(y, +m[2] - 1, +m[1]);   // day first, as used in India
+    }
+    if ((m = t.match(/^(\d{1,2})[ \-]([A-Za-z]{3})[a-z]*[ \-,]*(\d{2,4})$/))) {
+      var mo = MONTHS[m[2].toLowerCase()];
+      var yy = +m[3]; if (yy < 100) { yy += 2000; }
+      return mo === undefined ? null : mkDate(yy, mo, +m[1]);
+    }
+    return null;
+  }
+  function toNum(v) {
+    if (typeof v === "number") { return isFinite(v) ? v : null; }
+    if (typeof v !== "string") { return null; }
+    var t = v.trim().replace(/[,\s₹$€£]/g, "").replace(/%$/, "");
+    if (t === "" || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) { return null; }
+    var n = parseFloat(t);
+    return isFinite(n) ? n : null;
+  }
+  function isoDay(d) {
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function fmt(n) {
+    if (n === null || n === undefined || isNaN(n)) { return "-"; }
+    return Math.abs(n) >= 1000 ? Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 }) : String(r2(n));
+  }
+  var NULLS = { "": 1, "na": 1, "n/a": 1, "#n/a": 1, "null": 1, "nan": 1, "-": 1, "--": 1, "none": 1 };
+  var PERSONAL = /name|e-?mail|phone|mobile|contact|aadhaa?r|\bpan\b|account|ifsc|address|dob|birth|passport/i;
+
+  function parseCSV(text) {
+    var first = (text.slice(0, 3000).split(/\r?\n/)[0]) || "";
+    var cT = (first.match(/\t/g) || []).length, cS = (first.match(/;/g) || []).length, cC = (first.match(/,/g) || []).length;
+    var delim = (cT > cC && cT > cS) ? "\t" : (cS > cC ? ";" : ",");
+    var rows = [], row = [], cell = "", q = false, i = (text.charCodeAt(0) === 0xFEFF) ? 1 : 0, n = text.length;
+    for (; i < n; i++) {
+      var ch = text.charAt(i);
+      if (q) {
+        if (ch === '"') { if (text.charAt(i + 1) === '"') { cell += '"'; i++; } else { q = false; } } else { cell += ch; }
+      } else if (ch === '"') { q = true; }
+      else if (ch === delim) { row.push(cell); cell = ""; }
+      else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else if (ch !== "\r") { cell += ch; }
+    }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  function rowEmpty(r) {
+    for (var i = 0; i < r.length; i++) { if (r[i] !== null && r[i] !== undefined && String(r[i]).trim() !== "") { return false; } }
+    return true;
+  }
+
+  function classify(name, raw) {
+    var n = raw.length, nn = 0, nNum = 0, nDate = 0, nText = 0, r, v;
+    var cleaned = new Array(n);
+    for (r = 0; r < n; r++) {
+      v = raw[r];
+      if (typeof v === "string") {
+        v = v.trim();
+        if (NULLS[v.toLowerCase()]) { v = null; }
+      }
+      if (v === undefined || v === null || (v instanceof Date && isNaN(v.getTime()))) { cleaned[r] = null; continue; }
+      cleaned[r] = v; nn++;
+      if (v instanceof Date) { nDate++; }
+      else if (toNum(v) !== null) { nNum++; }
+      else if (toDate(v)) { nDate++; }
+      else { nText++; }
+    }
+    var col = { name: name, missing: n - nn, vals: new Array(n), type: "empty" };
+    if (!nn) { return col; }
+    var type = "text";
+    if (nNum / nn >= 0.9) { type = "number"; }
+    else if (nDate / nn >= 0.9) { type = "date"; }
+    col.type = type;
+    var uniq = {}, u = 0;
+    for (r = 0; r < n; r++) {
+      v = cleaned[r];
+      if (v === null) { col.vals[r] = null; continue; }
+      var x;
+      if (type === "number") { x = toNum(v); }
+      else if (type === "date") { x = toDate(v); }
+      else { x = (v instanceof Date) ? isoDay(v) : String(v); }
+      col.vals[r] = x;
+      if (x !== null) {
+        var k = (type === "date") ? isoDay(x) : String(x);
+        if (!uniq.hasOwnProperty(k)) { uniq[k] = 1; u++; }
+      }
+    }
+    col.uniq = u; col.nn = nn;
+    if (type === "number" && nNum < nn) { col.invalid = nn - nNum; }
+    if (type === "text" && nNum > 0) { col.mixedNumbers = nNum; }
+    if (type === "number" && n > 20 && u / nn > 0.9 && /(^|[^a-z])(id|no|num|number|code|sr|sl|emp|ref|serial)($|[^a-z])/i.test(name)) {
+      var allInt = true;
+      for (r = 0; r < n; r++) { if (col.vals[r] !== null && col.vals[r] % 1 !== 0) { allInt = false; break; } }
+      if (allInt) { col.type = "id"; }
+    }
+    return col;
+  }
+
+  function buildTable(aoa) {
+    var h = 0;
+    while (h < aoa.length && rowEmpty(aoa[h])) { h++; }
+    if (h >= aoa.length) { throw new Error("That sheet looks empty."); }
+    // header: among the first 12 rows, the one with the most text cells (titles above it have few)
+    var hh = h, bestTxt = -1;
+    for (var t = h; t < Math.min(aoa.length, h + 12); t++) {
+      var cnt = 0, txtc = 0;
+      for (var c = 0; c < aoa[t].length; c++) {
+        var hv = aoa[t][c];
+        if (hv != null && String(hv).trim() !== "") {
+          cnt++;
+          if (typeof hv === "string" && isNaN(Number(hv.replace(/,/g, "")))) { txtc++; }
+        }
+      }
+      if (cnt >= 2 && txtc > bestTxt) { bestTxt = txtc; hh = t; }
+    }
+    var header = aoa[hh];
+    var body = [];
+    for (var i = hh + 1; i < aoa.length && body.length < 200000; i++) { if (!rowEmpty(aoa[i])) { body.push(aoa[i]); } }
+    if (!body.length) { throw new Error("I found headings but no data rows."); }
+    var width = header.length;
+    for (i = 0; i < Math.min(body.length, 300); i++) { if (body[i].length > width) { width = body[i].length; } }
+    var names = [], seen = {};
+    for (var j = 0; j < width; j++) {
+      var nm = String(header[j] == null ? "" : header[j]).trim().replace(/\s+/g, " ");
+      if (!nm) { nm = "Column " + (j + 1); }
+      if (seen[nm]) { seen[nm]++; nm = nm + " (" + seen[nm] + ")"; } else { seen[nm] = 1; }
+      names.push(nm);
+    }
+    var cols = [];
+    for (j = 0; j < width; j++) {
+      var raw = new Array(body.length);
+      for (i = 0; i < body.length; i++) { raw[i] = body[i][j]; }
+      var col = classify(names[j], raw);
+      if (col.type !== "empty") { cols.push(col); }
+    }
+    return { cols: cols, n: body.length, totalCols: width, rows: body };
+  }
+
+  function median(sorted) {
+    var m = sorted.length;
+    return m % 2 ? sorted[(m - 1) / 2] : (sorted[m / 2 - 1] + sorted[m / 2]) / 2;
+  }
+
+  function profileOf(tbl, fileName, sheetName, otherSheets) {
+    var cols = tbl.cols, n = tbl.n, out = [], i, r;
+    var cats = [], nums = [];
+    for (i = 0; i < Math.min(cols.length, 40); i++) {
+      var c = cols[i], p = { name: c.name, type: c.type, missing: c.missing };
+      if (c.type === "number") {
+        var a = [], sum = 0;
+        for (r = 0; r < n; r++) { if (c.vals[r] !== null) { a.push(c.vals[r]); sum += c.vals[r]; } }
+        a.sort(function (x, y) { return x - y; });
+        var mean = sum / a.length, ss = 0;
+        for (r = 0; r < a.length; r++) { ss += (a[r] - mean) * (a[r] - mean); }
+        var sd = Math.sqrt(ss / a.length), out3 = 0;
+        if (sd > 0) { for (r = 0; r < a.length; r++) { if (Math.abs(a[r] - mean) > 3 * sd) { out3++; } } }
+        p.min = r2(a[0]); p.max = r2(a[a.length - 1]); p.sum = r2(sum); p.mean = r2(mean); p.median = r2(median(a));
+        if (out3) { p.outliers_beyond_3sd = out3; }
+        if (c.invalid) { p.non_numeric_values = c.invalid; }
+        if (c.uniq <= 15) { p.distinct = c.uniq; }
+        nums.push(i);
+      } else if (c.type === "date") {
+        var mn = null, mx = null, months = {};
+        for (r = 0; r < n; r++) {
+          var d = c.vals[r]; if (!d) { continue; }
+          if (mn === null || d < mn) { mn = d; }
+          if (mx === null || d > mx) { mx = d; }
+          months[d.getFullYear() * 100 + d.getMonth()] = 1;
+        }
+        p.min = isoDay(mn); p.max = isoDay(mx); p.distinct_months = Object.keys(months).length;
+      } else if (c.type === "id") {
+        p.type = "identifier"; p.distinct = c.uniq;
+        if (c.nn > c.uniq) { p.duplicate_values = c.nn - c.uniq; }
+      } else {
+        p.distinct = c.uniq;
+        if (c.mixedNumbers) { p.numbers_mixed_in = c.mixedNumbers; }
+        if (PERSONAL.test(c.name)) { p.note = "personal column, values not shared"; }
+        else if (c.uniq > 25) { p.note = "many distinct values, not shared"; }
+        else {
+          var counts = {};
+          for (r = 0; r < n; r++) { var s = c.vals[r]; if (s !== null) { counts[s] = (counts[s] || 0) + 1; } }
+          var keys = Object.keys(counts).sort(function (x, y) { return counts[y] - counts[x]; }).slice(0, 12);
+          p.top = keys.map(function (k) { return [k, counts[k]]; });
+          if (c.uniq >= 2 && c.uniq <= 12) { cats.push(i); }
+        }
+      }
+      out.push(p);
+    }
+    // duplicates
+    var seen = {}, dups = 0;
+    for (r = 0; r < n; r++) {
+      var key = tbl.rows[r].join("\u0001");
+      if (seen[key]) { dups++; } else { seen[key] = 1; }
+    }
+    // breakdowns: totals and averages of numeric columns for small category columns
+    var breakdowns = [];
+    for (var ci = 0; ci < Math.min(cats.length, 3); ci++) {
+      for (var ni = 0; ni < Math.min(nums.length, 2); ni++) {
+        var cc = cols[cats[ci]], nc = cols[nums[ni]], sums = {}, cn = {};
+        for (r = 0; r < n; r++) {
+          var kk = cc.vals[r], vv = nc.vals[r];
+          if (kk === null || vv === null) { continue; }
+          sums[kk] = (sums[kk] || 0) + vv; cn[kk] = (cn[kk] || 0) + 1;
+        }
+        var bs = {};
+        Object.keys(sums).forEach(function (k) { bs[k] = { sum: r2(sums[k]), avg: r2(sums[k] / cn[k]) }; });
+        breakdowns.push({ group_by: cc.name, measure: nc.name, values: bs });
+      }
+    }
+    var prof = {
+      file: fileName, sheet: sheetName, other_sheets: otherSheets, rows: n,
+      columns_total: tbl.totalCols, columns: out, duplicate_rows: dups, breakdowns: breakdowns
+    };
+    var js = JSON.stringify(prof);
+    while (js.length > 11000 && prof.breakdowns.length) { prof.breakdowns.pop(); js = JSON.stringify(prof); }
+    while (js.length > 11000 && prof.columns.length > 12) { prof.columns.pop(); js = JSON.stringify(prof); }
+    return js;
+  }
+
+  // ---- charts and KPIs are calculated here from the full data ----
+  function findCol(tbl, name) {
+    var t = String(name || "").trim().toLowerCase(), i;
+    if (!t) { return -1; }
+    for (i = 0; i < tbl.cols.length; i++) { if (tbl.cols[i].name.toLowerCase() === t) { return i; } }
+    for (i = 0; i < tbl.cols.length; i++) { if (tbl.cols[i].name.toLowerCase().indexOf(t) !== -1) { return i; } }
+    return -1;
+  }
+
+  function kpiValue(tbl, k) {
+    var agg = String(k.agg || "count").toLowerCase(), ci = findCol(tbl, k.col), n = tbl.n, r;
+    if (ci < 0) { return agg === "count" ? { v: n } : null; }
+    var c = tbl.cols[ci];
+    if (agg === "unique") { return { v: c.uniq }; }
+    if (agg === "count") { return { v: n - c.missing }; }
+    if (c.type !== "number") { return null; }
+    var cnt = 0, sum = 0, mn = Infinity, mx = -Infinity;
+    for (r = 0; r < n; r++) {
+      var x = c.vals[r]; if (x === null) { continue; }
+      cnt++; sum += x; if (x < mn) { mn = x; } if (x > mx) { mx = x; }
+    }
+    if (!cnt) { return null; }
+    if (agg === "sum") { return { v: sum }; }
+    if (agg === "avg") { return { v: sum / cnt }; }
+    if (agg === "min") { return { v: mn }; }
+    if (agg === "max") { return { v: mx }; }
+    return null;
+  }
+
+  function chartData(tbl, spec) {
+    var xi = findCol(tbl, spec.x);
+    if (xi < 0) { return null; }
+    var xc = tbl.cols[xi];
+    var yi = spec.y ? findCol(tbl, spec.y) : -1;
+    if (yi >= 0 && tbl.cols[yi].type !== "number") { yi = -1; }
+    var agg = String(spec.agg || (yi >= 0 ? "sum" : "count")).toLowerCase();
+    if (yi < 0) { agg = "count"; }
+    var isDate = xc.type === "date";
+    if (!isDate && xc.type !== "text" && !(xc.type === "number" && xc.uniq <= 15)) { return null; }
+    var dayLevel = false;
+    if (isDate) {
+      var lo = null, hi = null;
+      for (var q = 0; q < tbl.n; q++) { var d0 = xc.vals[q]; if (d0) { if (lo === null || d0 < lo) { lo = d0; } if (hi === null || d0 > hi) { hi = d0; } } }
+      dayLevel = lo && hi && (hi - lo) < 62 * 86400000;
+    }
+    var sums = {}, cnts = {}, r;
+    for (r = 0; r < tbl.n; r++) {
+      var xv = xc.vals[r]; if (xv === null) { continue; }
+      var key = isDate ? (dayLevel ? isoDay(xv) : isoDay(xv).slice(0, 7)) : String(xv);
+      var yv = 1;
+      if (yi >= 0) { yv = tbl.cols[yi].vals[r]; if (yv === null) { continue; } }
+      sums[key] = (sums[key] || 0) + yv; cnts[key] = (cnts[key] || 0) + 1;
+    }
+    var keys = Object.keys(sums);
+    if (!keys.length) { return null; }
+    var val = function (k) { return agg === "avg" ? sums[k] / cnts[k] : sums[k]; };
+    var type = String(spec.type || "bar").toLowerCase();
+    if (isDate) {
+      keys.sort();
+    } else if (xc.type === "number") {
+      keys.sort(function (a, b) { return Number(a) - Number(b); });
+    } else {
+      keys.sort(function (a, b) { return val(b) - val(a); });
+      var top = type === "pie" ? 7 : 10;
+      if (keys.length > top) {
+        if (type === "pie" && agg !== "avg") {
+          var rest = 0;
+          keys.slice(top).forEach(function (k) { rest += sums[k]; });
+          var kept = keys.slice(0, top);
+          return { labels: kept.concat(["Other"]), values: kept.map(val).concat([rest]), agg: agg, ylabel: yi >= 0 ? tbl.cols[yi].name : "" };
+        }
+        keys = keys.slice(0, top);
+      }
+    }
+    return { labels: keys, values: keys.map(val), agg: agg, ylabel: yi >= 0 ? tbl.cols[yi].name : "", dated: isDate };
+  }
+
+  // ---- dashboard drawing ----
+  var charts = [];
+  var PALETTE = ["#4fd8ff", "#ffb454", "#7ee787", "#d2a8ff", "#ff7b72", "#79c0ff", "#f2cc60", "#56d4dd", "#a5d6ff", "#ffa657", "#c9d1d9"];
+
+  function fillList(id, items, emptyText) {
+    var ul = $(id); ul.textContent = "";
+    var list = (items && items.length) ? items : [emptyText];
+    list.slice(0, 8).forEach(function (t) {
+      var li = document.createElement("li"); li.textContent = String(t); ul.appendChild(li);
+    });
+  }
+
+  function renderDashboard(tbl, spec, fileName) {
+    return loadLib("chart").then(function () {
+      charts.forEach(function (c) { try { c.destroy(); } catch (e) {} });
+      charts = [];
+      $("dtitle").textContent = String(spec.title || fileName).slice(0, 120);
+      $("dsummary").textContent = String(spec.summary || "");
+      var kp = $("dkpis"); kp.textContent = "";
+      (spec.kpis || []).slice(0, 6).forEach(function (k) {
+        var res = kpiValue(tbl, k || {});
+        if (!res) { return; }
+        var box = document.createElement("div"); box.className = "kpi";
+        var v = document.createElement("div"); v.className = "kv"; v.textContent = fmt(res.v);
+        var l = document.createElement("div"); l.className = "kl"; l.textContent = String(k.label || k.col || "Rows").slice(0, 60);
+        box.appendChild(v); box.appendChild(l); kp.appendChild(box);
+      });
+      var holder = $("dcharts"); holder.textContent = "";
+      var skipped = [];
+      (spec.charts || []).slice(0, 6).forEach(function (cs) {
+        cs = cs || {};
+        var data = chartData(tbl, cs);
+        if (!data) { skipped.push(String(cs.title || cs.x || "a chart")); return; }
+        var card = document.createElement("div"); card.className = "chartcard";
+        var h = document.createElement("h3"); h.textContent = String(cs.title || (data.agg + " by " + cs.x)).slice(0, 100);
+        var wrap = document.createElement("div"); wrap.className = "chartbox";
+        var cv = document.createElement("canvas");
+        wrap.appendChild(cv); card.appendChild(h); card.appendChild(wrap); holder.appendChild(card);
+        var type = String(cs.type || "bar").toLowerCase();
+        var tick = "#9db8c9", grid = "rgba(120,160,190,0.15)";
+        var cfgc;
+        if (type === "pie") {
+          cfgc = { type: "doughnut", data: { labels: data.labels, datasets: [{ data: data.values, backgroundColor: data.labels.map(function (x, i) { return PALETTE[i % PALETTE.length]; }), borderColor: "#0b1220", borderWidth: 2 }] },
+            options: { maintainAspectRatio: false, plugins: { legend: { position: "right", labels: { color: tick } } } } };
+        } else if (type === "line" && data.dated) {
+          cfgc = { type: "line", data: { labels: data.labels, datasets: [{ data: data.values, borderColor: PALETTE[0], backgroundColor: "rgba(79,216,255,0.15)", fill: true, tension: 0.3, pointRadius: 3 }] },
+            options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: tick }, grid: { color: grid } }, y: { ticks: { color: tick }, grid: { color: grid }, beginAtZero: true } } } };
+        } else {
+          var longLabels = data.labels.some(function (x) { return String(x).length > 12; });
+          cfgc = { type: "bar", data: { labels: data.labels, datasets: [{ data: data.values, backgroundColor: PALETTE[0], borderRadius: 4 }] },
+            options: { indexAxis: longLabels ? "y" : "x", maintainAspectRatio: false, plugins: { legend: { display: false } },
+              scales: { x: { ticks: { color: tick }, grid: { color: grid } }, y: { ticks: { color: tick }, grid: { color: grid } } } } };
+        }
+        charts.push(new window.Chart(cv, cfgc));
+      });
+      var checks = (spec.checks || []).slice();
+      if (skipped.length) { checks.push("I could not draw: " + skipped.join(", ") + " (the columns did not fit that chart)."); }
+      fillList("dinsights", spec.insights, "No insights were returned.");
+      fillList("dchecks", checks, "Nothing unusual found.");
+      $("dash").hidden = false;
+      $("dash").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  // ---- reading the different file types ----
+  var IMG_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+
+  function loadImage(buf, mime) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(new Blob([buf], { type: mime }));
+      var im = new Image();
+      im.onload = function () { URL.revokeObjectURL(url); res(im); };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("I could not open that image.")); };
+      im.src = url;
+    });
+  }
+
+  // shrinks an image or canvas to a small JPEG so it travels quickly
+  function shrinkToJpeg(src, sw, sh) {
+    var tries = [[1100, 0.6], [900, 0.5], [750, 0.45], [640, 0.4]], b64 = "";
+    for (var i = 0; i < tries.length; i++) {
+      var scale = Math.min(1, tries[i][0] / Math.max(sw, sh));
+      var cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(sw * scale)); cv.height = Math.max(1, Math.round(sh * scale));
+      var cx = cv.getContext("2d");
+      cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, cv.width, cv.height);
+      cx.drawImage(src, 0, 0, cv.width, cv.height);
+      b64 = cv.toDataURL("image/jpeg", tries[i][1]).split(",")[1] || "";
+      if (b64.length <= 90000) { break; }
+    }
+    return b64;
+  }
+
+  function pdfRead(buf) {
+    return loadLib("pdf").then(function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+      return window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    }).then(function (doc) {
+      var pages = Math.min(doc.numPages, 40), out = [], chain = Promise.resolve();
+      function one(p) {
+        chain = chain.then(function () {
+          return doc.getPage(p).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+            out.push("[Page " + p + "]\n" + tc.items.map(function (it) { return it.str; }).join(" "));
+          });
+        });
+      }
+      for (var p = 1; p <= pages; p++) { one(p); }
+      return chain.then(function () { return { text: out.join("\n\n"), doc: doc, total: doc.numPages }; });
+    });
+  }
+
+  function presentReply(reply) {
+    var parts = String(reply).split(/\n\s*---+\s*\n/);
+    var spoken = parts[0].trim(), shown = String(reply);
+    if (parts.length > 1) { shown = parts[0].trim() + "\n\n" + parts.slice(1).join("\n\n").trim(); }
+    addLog("Sai", shown);
+    return spoken;
+  }
+
+  function sendText(name, text, question) {
+    var truncated = text.length > 40000;
+    var body = truncated ? text.slice(0, 40000) + "\n[...the rest of the file was cut off...]" : text;
+    setStatus("Sending the text...", "thinking");
+    return uploadString(body, function (a, b) { setStatus("Sending " + a + " of " + b + "...", "thinking"); }).then(function (up) {
+      setStatus("Sai is reading it...", "thinking");
+      return callBackend({ k: "text", id: up.id, of: up.of, name: name, question: question }, 150000);
+    }).then(function (d) { return presentReply(d.reply || "I got an empty reply."); });
+  }
+
+  function sendImage(name, b64, mime, question) {
+    setStatus("Sending the image...", "thinking");
+    return uploadString(b64, function (a, b) { setStatus("Sending " + a + " of " + b + "...", "thinking"); }).then(function (up) {
+      setStatus("Sai is looking at it...", "thinking");
+      return callBackend({ k: "image", id: up.id, of: up.of, mt: mime, name: name, question: question }, 150000);
+    }).then(function (d) { return presentReply(d.reply || "I got an empty reply."); });
+  }
+
+  var lastTable = null;
+
+  function sendTable(name, aoa, sheetName, otherSheets, question) {
+    var tbl = buildTable(aoa);
+    addLog("Sai", "Read " + tbl.n + " rows and " + tbl.cols.length + " columns on your computer. Only totals, counts and column names are being sent, not the rows.");
+    return analyzeTable(name, tbl, sheetName, otherSheets, question);
+  }
+
+  // Said or typed after a file was loaded, for example "provide a dashboard": reuse the file already read on this computer.
+  function followUpTable(text) {
+    var lt = lastTable;
+    busy = true;
+    addLog("You", text);
+    setStatus("Sai is analyzing...", "thinking");
+    analyzeTable(lt.name, lt.tbl, lt.sheet, lt.others, text.slice(0, 400)).then(function (spoken) {
+      busy = false;
+      speakOrSkip(spoken);
+    }).catch(function (e) {
+      busy = false;
+      var msg = (e && e.message) ? e.message : String(e);
+      addLog("Sai", "I could not build that dashboard. " + msg);
+      speakOrSkip("I could not build that dashboard.");
+    });
+  }
+
+  function analyzeTable(name, tbl, sheetName, otherSheets, question) {
+    lastTable = { name: name, tbl: tbl, sheet: sheetName, others: otherSheets };
+    var prof = profileOf(tbl, name, sheetName, otherSheets);
+    setStatus("Sending the summary...", "thinking");
+    return uploadString(prof, function (a, b) { setStatus("Sending " + a + " of " + b + "...", "thinking"); }).then(function (up) {
+      setStatus("Sai is analyzing...", "thinking");
+      return callBackend({ k: "table", id: up.id, of: up.of, name: name, question: question }, 150000);
+    }).then(function (d) {
+      var spec = d.table || {};
+      return renderDashboard(tbl, spec, name).then(function () {
+        addLog("Sai", String(spec.summary || "Your dashboard is ready below."));
+        return String(spec.summary || "Your dashboard is ready.");
+      });
+    });
+  }
+
+  function route(name, buf, question) {
+    var ext = (name.split(".").pop() || "").toLowerCase();
+    if (ext === "csv" || ext === "tsv") {
+      var text = new TextDecoder("utf-8").decode(new Uint8Array(buf));
+      return sendTable(name, parseCSV(text), "", [], question);
+    }
+    if (ext === "xlsx" || ext === "xls" || ext === "xlsm") {
+      return loadLib("xlsx").then(function () {
+        var wb = window.XLSX.read(buf, { type: "array", cellDates: true });
+        var best = null, bestRows = -1, info = [];
+        wb.SheetNames.forEach(function (sn) {
+          var aoa = window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null, blankrows: false });
+          info.push(sn + " (" + aoa.length + " rows)");
+          if (aoa.length > bestRows) { bestRows = aoa.length; best = { name: sn, aoa: aoa }; }
+        });
+        if (!best || bestRows < 2) { throw new Error("I could not find a table in that workbook."); }
+        // If the question names a sheet (for example Nov'26), use that sheet instead of the biggest one.
+        var nz = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ""); };
+        var qn = nz(question || ""), pickLen = 0;
+        if (qn) {
+          wb.SheetNames.forEach(function (sn) {
+            var k = nz(sn);
+            if (k.length >= 3 && qn.indexOf(k) !== -1 && k.length > pickLen) {
+              var a2 = window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null, blankrows: false });
+              if (a2.length >= 2) { best = { name: sn, aoa: a2 }; pickLen = k.length; }
+            }
+          });
+        }
+        var others = info.filter(function (x) { return x.indexOf(best.name + " (") !== 0; });
+        if (others.length) {
+          addLog("Sai", "Using the sheet \"" + best.name + "\"" + (pickLen ? ", as you asked" : ", the biggest one") + ". Other sheets: " + others.join(", ") + ". To use a different sheet, type its name in the box above (for example Nov'26) and load the file again.");
+        }
+        return sendTable(name, best.aoa, best.name, others, question);
+      });
+    }
+    if (ext === "docx") {
+      return loadLib("mammoth").then(function () {
+        return window.mammoth.extractRawText({ arrayBuffer: buf });
+      }).then(function (r) {
+        if (!r.value || r.value.trim().length < 5) { throw new Error("That Word file has no readable text."); }
+        return sendText(name, r.value, question);
+      });
+    }
+    if (ext === "doc") { return Promise.reject(new Error("Old .doc files are not supported. Please save it as .docx and try again.")); }
+    if (ext === "pdf") {
+      return pdfRead(buf).then(function (res) {
+        var plain = res.text.replace(/\[Page \d+\]/g, "").replace(/\s+/g, "");
+        if (plain.length >= 60) {
+          if (res.total > 40) { addLog("Sai", "That PDF has " + res.total + " pages. I read the first 40."); }
+          return sendText(name, res.text, question);
+        }
+        addLog("Sai", "That PDF looks scanned, so I will read its first page as a picture.");
+        return res.doc.getPage(1).then(function (pg) {
+          var vp = pg.getViewport({ scale: 1.6 });
+          var cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+          return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise.then(function () {
+            return sendImage(name + " (page 1)", shrinkToJpeg(cv, cv.width, cv.height), "image/jpeg", question);
+          });
+        });
+      });
+    }
+    if (IMG_TYPES[ext]) {
+      return loadImage(buf, IMG_TYPES[ext]).then(function (im) {
+        return sendImage(name, shrinkToJpeg(im, im.naturalWidth, im.naturalHeight), "image/jpeg", question);
+      });
+    }
+    if (ext === "txt" || ext === "md" || ext === "json" || ext === "log") {
+      return sendText(name, new TextDecoder("utf-8").decode(new Uint8Array(buf)), question);
+    }
+    return Promise.reject(new Error("I cannot read ." + ext + " files yet. I can read Excel, CSV, PDF, Word (.docx), text and image files."));
+  }
+
+  function runFile(name, getBuf) {
+    if (busy) { addLog("Sai", "One moment, I am still working on the last request."); return; }
+    if (!cfg.url || !cfg.secret) {
+      $("settings").open = true;
+      addLog("Sai", "Please add my web app link and passphrase in Settings first.");
+      return;
+    }
+    var question = $("fq").value.trim().slice(0, 400);
+    if (/https?:\/\/|script\.google\.com/i.test(question)) {
+      addLog("Sai", "The box above the file looks like a web address, so I ignored it. Type a question there instead, or leave it empty.");
+      question = "";
+    }
+    busy = true;
+    addLog("You", "File: " + name + (question ? "  (" + question + ")" : ""));
+    setStatus("Opening " + name + "...", "thinking");
+    var fname = name;
+    Promise.resolve().then(getBuf).then(function (got) {
+      var buf = got;
+      if (got && got.buf) { buf = got.buf; if (got.name) { fname = got.name; } }
+      if (buf.byteLength > 25 * 1024 * 1024) { throw new Error("That file is larger than 25 MB."); }
+      return route(fname, buf, question);
+    }).then(function (spoken) {
+      busy = false;
+      speakOrSkip(spoken);
+    }).catch(function (e) {
+      busy = false;
+      var msg = (e && e.message) ? e.message : String(e);
+      addLog("Sai", "I could not process that file. " + msg);
+      speakOrSkip("I could not process that file.");
+    });
+  }
+
+  function pickedFile(f) {
+    if (!f) { return; }
+    runFile(f.name, function () { return f.arrayBuffer(); });
+  }
+
+  $("pick").addEventListener("click", function () { $("fileinput").click(); });
+  $("fileinput").addEventListener("change", function () {
+    var f = $("fileinput").files[0];
+    $("fileinput").value = "";
+    pickedFile(f);
+  });
+  ["dragenter", "dragover"].forEach(function (evn) {
+    window.addEventListener(evn, function (e) { e.preventDefault(); $("drop").classList.add("over"); });
+  });
+  window.addEventListener("dragleave", function (e) { if (!e.relatedTarget) { $("drop").classList.remove("over"); } });
+  window.addEventListener("drop", function (e) {
+    e.preventDefault();
+    $("drop").classList.remove("over");
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    pickedFile(f);
+  });
+
+
+  // ---- Pictures and videos (free: pictures come from pollinations.ai, the video is built on this computer) ----
+  var IMG_BASE = "https://image.pollinations.ai/prompt/";
+  var studio = { kind: "", url: "", fileUrl: "", ext: "webm", title: "", plan: null, imgs: null };
+  var lastPicAt = 0;
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function mediaIntent(text) {
+    var t = String(text).toLowerCase();
+    var make = /\b(make|create|generate|build|produce|prepare|draw|paint|design)\b/.test(t);
+    if (!make) { return null; }
+    var lead = /^\W*(?:please\s+)?(?:can you\s+|could you\s+)?(?:make|create|generate|build|produce|prepare|draw|paint|design)(?:\s+me)?\s+/i;
+    if (/\b(video|slideshow|reel)\b/.test(t)) {
+      var topic = String(text).replace(lead, "").replace(/^(?:an?\s+|the\s+)?(?:short\s+|small\s+)?(?:video|slideshow|reel)\s*(?:of|about|on|for|showing)?\s*/i, "").trim();
+      return { kind: "video", topic: topic || String(text).trim() };
+    }
+    if (/\b(image|picture|photo|poster|logo|illustration|wallpaper|banner|artwork|drawing)\b/.test(t) && !/\b(dashboard|chart|graph)\b/.test(t)) {
+      var p = String(text).replace(lead, "").replace(/^(?:an?\s+|the\s+)?(?:image|picture)\s*(?:of|about|showing|for)?\s*/i, "").trim();
+      return { kind: "image", prompt: p || String(text).trim() };
+    }
+    return null;
+  }
+
+  function picUrl(prompt, w, h) {
+    return IMG_BASE + encodeURIComponent(String(prompt).slice(0, 700)) + "?width=" + w + "&height=" + h +
+      "&nologo=true&model=flux&seed=" + Math.floor(Math.random() * 1000000);
+  }
+
+  function loadPic(url, cors) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      var timer = setTimeout(function () { im.onload = im.onerror = null; im.src = ""; rej(new Error("timeout")); }, 80000);
+      if (cors) { im.crossOrigin = "anonymous"; }
+      im.onload = function () { clearTimeout(timer); res(im); };
+      im.onerror = function () { clearTimeout(timer); rej(new Error("failed")); };
+      im.src = url;
+    });
+  }
+
+  // The free service allows about one picture every 15 seconds, so requests are spaced out and retried.
+  function getPic(prompt, w, h, cors, tries) {
+    var gap = 16000 - (Date.now() - lastPicAt);
+    return (gap > 0 ? wait(gap) : Promise.resolve()).then(function () {
+      lastPicAt = Date.now();
+      return loadPic(picUrl(prompt, w, h), cors);
+    }).catch(function (e) {
+      if (tries > 1) { return getPic(prompt, w, h, cors, tries - 1); }
+      throw e;
+    });
+  }
+
+  function showStudio() {
+    $("studio").hidden = false;
+    $("simg").hidden = true; $("vcan").hidden = true; $("vplayer").hidden = true;
+    $("sdl").hidden = true; $("sreplay").hidden = true;
+    try { $("studio").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+  }
+
+  function makeImage(prompt, said) {
+    busy = true;
+    addLog("You", said);
+    showStudio();
+    setStatus("Drawing your picture...", "thinking");
+    $("sprog").textContent = "Drawing... this can take up to a minute.";
+    speakOrSkipQuiet("Drawing it now. This can take a minute.");
+    getPic(prompt, 1024, 768, false, 3).then(function (im) {
+      studio.kind = "image"; studio.url = im.src;
+      $("simg").src = im.src; $("simg").hidden = false;
+      $("sdl").textContent = "Download picture"; $("sdl").hidden = false;
+      $("sprog").textContent = "";
+      busy = false;
+      addLog("Sai", "Your picture is ready, in the Pictures and videos box below the chat.");
+      speakOrSkip("Your picture is ready.");
+    }).catch(function () {
+      busy = false;
+      $("sprog").textContent = "";
+      addLog("Sai", "I could not get a picture from the free image service. It may be busy or blocked on this network. Please try again in a minute.");
+      speakOrSkip("I could not draw that just now.");
+    });
+  }
+
+  function speakOrSkipQuiet(t) {
+    if ($("mute").checked) { return; }
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(t);
+      var v = pickVoice();
+      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "en-GB"; }
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function pickMime() {
+    var list = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    if (!window.MediaRecorder) { return ""; }
+    for (var i = 0; i < list.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(list[i])) { return list[i]; } } catch (e) {}
+    }
+    return "";
+  }
+
+  // Draws and (optionally) records the slideshow. segs[0] is the title card, the rest are scenes.
+  function playSlides(plan, imgs, record, voice) {
+    var cv = $("vcan"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    var TITLE = 3, DUR = 5, FADE = 0.6;
+    var segs = [{ title: plan.title, start: 0, dur: TITLE }];
+    plan.scenes.forEach(function (sc, i) { segs.push({ cap: sc.caption, img: imgs[i], start: TITLE + i * DUR, dur: DUR }); });
+    var total = TITLE + plan.scenes.length * DUR;
+
+    function wrap(text, maxW) {
+      var words = String(text).split(/\s+/), lines = [], cur = "";
+      words.forEach(function (w) {
+        var tryLine = cur ? cur + " " + w : w;
+        if (ctx.measureText(tryLine).width > maxW && cur) { lines.push(cur); cur = w; } else { cur = tryLine; }
+      });
+      if (cur) { lines.push(cur); }
+      return lines;
+    }
+    function cover(img, scale, px, py) {
+      var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, ar = W / H, sw, sh;
+      if (iw / ih > ar) { sh = ih / scale; sw = sh * ar; } else { sw = iw / scale; sh = sw / ar; }
+      var sx = (iw - sw) / 2 + px * (iw - sw) / 2, sy = (ih - sh) / 2 + py * (ih - sh) / 2;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    }
+    function drawSeg(k, lt, alpha) {
+      var s = segs[k];
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (s.title) {
+        var g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, "#06121f"); g.addColorStop(1, "#0f3a52");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#4fd8ff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "600 64px 'Segoe UI', Arial, sans-serif";
+        var tl = wrap(s.title, W - 200);
+        tl.forEach(function (ln, i) { ctx.fillText(ln, W / 2, H / 2 - ((tl.length - 1) * 40) + i * 80); });
+        ctx.fillStyle = "#7f9bb0"; ctx.font = "28px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText("Made with Sai", W / 2, H - 70);
+      } else {
+        var p = Math.min(1, Math.max(0, lt / s.dur)), zoomIn = (k % 2 === 1);
+        var scale = zoomIn ? 1.04 + 0.10 * p : 1.14 - 0.10 * p;
+        if (s.img) {
+          cover(s.img, scale, ((k % 3) - 1) * (p - 0.5) * 1.2, (zoomIn ? -1 : 1) * (p - 0.5) * 0.6);
+        } else {
+          var g2 = ctx.createLinearGradient(0, 0, W, H);
+          g2.addColorStop(0, "#0b1a2c"); g2.addColorStop(1, "#1d6f8a");
+          ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+        }
+        ctx.font = "600 38px 'Segoe UI', Arial, sans-serif";
+        var cl = wrap(s.cap, W - 160), bh = cl.length * 50 + 40;
+        ctx.fillStyle = "rgba(5,8,15,0.62)"; ctx.fillRect(0, H - bh - 30, W, bh + 30);
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        cl.forEach(function (ln, i) { ctx.fillText(ln, W / 2, H - bh - 30 + 40 + i * 50); });
+      }
+      ctx.restore();
+    }
+    function segAt(T) {
+      for (var i = segs.length - 1; i >= 0; i--) { if (T >= segs[i].start) { return i; } }
+      return 0;
+    }
+    var lastSpoken = -1;
+    function frame(T) {
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+      var k = segAt(T), lt = T - segs[k].start;
+      drawSeg(k, lt, 1);
+      var left = segs[k].start + segs[k].dur - T;
+      if (k + 1 < segs.length && left < FADE) { drawSeg(k + 1, FADE - left, (FADE - left) / FADE); }
+      if (voice && k > 0 && k !== lastSpoken) {
+        lastSpoken = k;
+        try {
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(segs[k].cap), v = pickVoice();
+          if (v) { u.voice = v; u.lang = v.lang; }
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+    }
+
+    return new Promise(function (resolve, reject) {
+      var mr = null, chunks = [], mime = "";
+      frame(0);
+      if (record) {
+        mime = pickMime();
+        try {
+          var stream = cv.captureStream(30);
+          mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 }) : new MediaRecorder(stream);
+          mr.ondataavailable = function (e) { if (e.data && e.data.size) { chunks.push(e.data); } };
+          mr.onstop = function () { resolve({ blob: new Blob(chunks, { type: (mr.mimeType || mime || "video/webm").split(";")[0] }), mime: mr.mimeType || mime }); };
+          mr.start(500);
+        } catch (e) { reject(new Error("This browser cannot record the video (" + (e && e.message ? e.message : e) + ").")); return; }
+      }
+      var t0 = performance.now();
+      (function tick() {
+        var T = (performance.now() - t0) / 1000;
+        if (T >= total) {
+          frame(total - 0.001);
+          if (mr) { setTimeout(function () { try { mr.stop(); } catch (e) { reject(e); } }, 400); } else { resolve(null); }
+          return;
+        }
+        frame(T);
+        if (record) { $("sprog").textContent = "Putting the video together... " + Math.round(T) + " of " + Math.round(total) + " seconds. Keep this tab open and in front."; }
+        requestAnimationFrame(tick);
+      })();
+    });
+  }
+
+  function makeVideo(topic, said) {
+    busy = true;
+    addLog("You", said);
+    showStudio();
+    setStatus("Planning the video...", "thinking");
+    $("sprog").textContent = "Planning the scenes...";
+    var plan = null, ok = 0;
+    callBackend({ k: "scenes", topic: topic.slice(0, 400), n: 5 }, 90000).then(function (d) {
+      if (d && d.error) { throw new Error(d.error); }
+      plan = d && d.plan;
+      if (!plan || !plan.scenes || plan.scenes.length < 2) { throw new Error("I could not plan that video. Please try again."); }
+      addLog("Sai", "Video plan: " + plan.title + "\n" + plan.scenes.map(function (s, i) { return (i + 1) + ". " + s.caption; }).join("\n") +
+        "\nNow I am drawing " + plan.scenes.length + " pictures, about 20 seconds each. Please keep this tab open and in front.");
+      var imgs = [], chain = Promise.resolve();
+      plan.scenes.forEach(function (sc, i) {
+        chain = chain.then(function () {
+          setStatus("Drawing picture " + (i + 1) + " of " + plan.scenes.length + "...", "thinking");
+          $("sprog").textContent = "Drawing picture " + (i + 1) + " of " + plan.scenes.length + "...";
+          return getPic(sc.prompt, 1280, 720, true, 3).then(function (im) { imgs[i] = im; ok++; }, function () { imgs[i] = null; });
+        });
+      });
+      return chain.then(function () {
+        if (!ok) { throw new Error("The free image service did not return any pictures. It may be busy or blocked on this network. Please try again in a minute."); }
+        if (ok < plan.scenes.length) { addLog("Sai", (plan.scenes.length - ok) + " picture(s) could not be drawn, so those scenes show a plain background."); }
+        return imgs;
+      });
+    }).then(function (imgs) {
+      studio.plan = plan; studio.imgs = imgs;
+      setStatus("Putting the video together...", "thinking");
+      $("vcan").hidden = false;
+      return playSlides(plan, imgs, true, false);
+    }).then(function (r) {
+      if (studio.fileUrl) { try { URL.revokeObjectURL(studio.fileUrl); } catch (e) {} }
+      studio.kind = "video"; studio.fileUrl = URL.createObjectURL(r.blob);
+      studio.ext = /mp4/.test(r.mime) ? "mp4" : "webm"; studio.title = plan.title;
+      $("vcan").hidden = true;
+      var v = $("vplayer"); v.src = studio.fileUrl; v.hidden = false;
+      $("sdl").textContent = "Download video (." + studio.ext + ")"; $("sdl").hidden = false; $("sreplay").hidden = false;
+      $("sprog").textContent = "";
+      busy = false;
+      addLog("Sai", "Your video is ready in the Pictures and videos box below the chat. Press Download video to save it.");
+      speakOrSkip("Your video is ready.");
+    }).catch(function (e) {
+      busy = false;
+      $("sprog").textContent = "";
+      $("vcan").hidden = true;
+      var msg = (e && e.message) ? e.message : String(e);
+      addLog("Sai", "I could not make that video. " + msg);
+      speakOrSkip("I could not make that video.");
+    });
+  }
+
+  $("sdl").addEventListener("click", function () {
+    var a = document.createElement("a");
+    if (studio.kind === "video") {
+      a.href = studio.fileUrl; a.download = (studio.title || "sai-video").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/\s+/g, "-").slice(0, 40) + "." + studio.ext;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return;
+    }
+    fetch(studio.url).then(function (r) { return r.blob(); }).then(function (b) {
+      var u = URL.createObjectURL(b);
+      a.href = u; a.download = "sai-picture.jpg";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+    }).catch(function () { window.open(studio.url, "_blank"); });
+  });
+
+  $("sreplay").addEventListener("click", function () {
+    if (busy || !studio.plan) { return; }
+    busy = true;
+    $("vplayer").pause(); $("vplayer").hidden = true; $("vcan").hidden = false;
+    playSlides(studio.plan, studio.imgs, false, !$("mute").checked).then(function () {
+      $("vcan").hidden = true; $("vplayer").hidden = false; busy = false;
+    }, function () { $("vcan").hidden = true; $("vplayer").hidden = false; busy = false; });
+  });
+
+  // ---- Google Drive folder ----
+  function driveNote(t) { $("drivenote").textContent = t; }
+  $("driverefresh").addEventListener("click", function () {
+    if (!cfg.url || !cfg.secret) { $("settings").open = true; driveNote("Add the link and passphrase in Settings first."); return; }
+    driveNote("Looking in your Drive folder...");
+    callBackend({ k: "list" }, 60000).then(function (d) {
+      var sel = $("drive"); sel.textContent = "";
+      var files = d.files || [];
+      if (!files.length) {
+        var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "(no files yet)"; sel.appendChild(o0);
+        driveNote("The folder \"" + (d.folder || "Sai Files") + "\" in your Google Drive is empty. Put files in it, then press Refresh.");
+        return;
+      }
+      files.forEach(function (f) {
+        var o = document.createElement("option"); o.value = f.id; o.textContent = f.name + "  (" + f.mod + ")"; o.setAttribute("data-name", f.name);
+        sel.appendChild(o);
+      });
+      driveNote(files.length + " file(s) in \"" + (d.folder || "Sai Files") + "\".");
+    }).catch(function (e) { driveNote("Could not list the folder: " + e.message); });
+  });
+  $("driveload").addEventListener("click", function () {
+    var id = $("drive").value;
+    if (!id) { driveNote("Press Refresh first, then pick a file."); return; }
+    var nm = $("drive").options[$("drive").selectedIndex].getAttribute("data-name") || "file";
+    runFile(nm, function () {
+      setStatus("Getting " + nm + " from Drive...", "thinking");
+      return callBackend({ k: "drive", id: id }, 150000).then(function (d) {
+        var f = d.file || {};
+        var bin = atob(f.b64 || ""), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { arr[i] = bin.charCodeAt(i); }
+        return { buf: arr.buffer, name: f.name || nm };
+      });
+    });
+  });
+
+  $("dprint").addEventListener("click", function () { window.print(); });
+  $("dclose").addEventListener("click", function () { $("dash").hidden = true; });
+
+  function sendTyped() {
+    var v = $("typed").value.trim();
+    if (!v || busy) { return; }
+    $("typed").value = "";
+    ask(v);
+  }
+  $("send").addEventListener("click", sendTyped);
+  $("typed").addEventListener("keydown", function (e) { if (e.key === "Enter") { sendTyped(); } });
+  if (window.speechSynthesis) { window.speechSynthesis.onvoiceschanged = function () {}; }
+  if (!SR) { $("hint").textContent = "Voice input needs Chrome or Edge. You can still type to Sai."; $("hint").className = "hint warn"; }
+})();
+</script>
+</body>
+</html>
